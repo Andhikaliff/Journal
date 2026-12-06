@@ -146,8 +146,9 @@ async function submit(){
   const days=workDays(),empty=days.filter(k=>{const r=S.rows[k]||{};return !(r.b||"").trim()&&!(r.a||"").trim()&&!(r.r||"").trim()});
   if(empty.length&&!confirm(`${empty.length} hari belum diisi sama sekali. Tetap submit?`))return;
   const id=`${S.y}-${pad(S.m+1)}`,btn=$("#sb");
-  if(!S.editing){const ex=(await store.list().catch(()=>[])).find(x=>x.id===id);if(ex&&!confirm(`Jurnal ${BULAN[S.m]} ${S.y} sudah ada (${Object.keys(ex.rows||{}).length} hari terisi).\n\nKalau lanjut, data lama akan DITIMPA dengan yang baru. Lanjutkan?`))return}
+  if(btn.disabled)return;
   btn.disabled=true;btn.textContent="Menyimpan…";
+  if(!S.editing){const ex=(await store.list().catch(()=>[])).find(x=>x.id===id);if(ex&&!confirm(`Jurnal ${BULAN[S.m]} ${S.y} sudah ada (${Object.keys(ex.rows||{}).length} hari terisi).\n\nKalau lanjut, data lama akan DITIMPA dengan yang baru. Lanjutkan?`)){btn.disabled=false;btn.textContent="Submit ke database";return}}
   try{
     await store.put(id,{y:S.y,m:S.m,off:[...S.off],rows:S.rows,updated:Date.now()});
     toast(`Jurnal ${BULAN[S.m]} ${S.y} tersimpan.`);
@@ -183,7 +184,9 @@ async function act(a,id){
     S={view:"new",step:3,y:d.y,m:d.m,off:new Set(d.off||[]),rows:JSON.parse(JSON.stringify(d.rows||{})),docs:S.docs,editing:true};render();
   }else if(a==="del"){
     if(!confirm(`Hapus jurnal ${BULAN[d.m]} ${d.y}?`))return;
-    await store.del(id);toast("Dihapus.");loadDash();
+    document.querySelectorAll("#app button").forEach(b=>b.disabled=true);
+    try{await store.del(id);toast("Dihapus.")}catch(e){toast("Gagal menghapus: "+(e.message||e.code||e))}
+    loadDash();
   }else exp(a,d);
 }
 function calView(d){
@@ -217,10 +220,12 @@ function addForm(d){
   <div class="row"><button class="p" id="adsv">Simpan hari ini</button></div></div></div>`;
   const sb=()=>{$("#adb").value=bd($("#adk").value)};sb();$("#adk").onchange=sb;
   $("#adsv").onclick=async()=>{
+    const bt=$("#adsv");if(bt.disabled)return;
     const k=$("#adk").value,r={b:$("#adb").value,a:$("#ada").value,r:$("#adr").value};
     if(!r.a.trim()&&!r.r.trim()){toast("Isi persiapan alat atau rincian pengerjaan dulu.");return}
+    bt.disabled=true;bt.textContent="Menyimpan…";
     d.rows=d.rows||{};d.rows[k]=r;
-    try{const {id,...data}=d;data.updated=Date.now();await store.put(id,data);toast("Tersimpan: "+label(k));loadDash()}catch(e){toast("Gagal menyimpan: "+(e.message||e.code||e))}};
+    try{const {id,...data}=d;data.updated=Date.now();await store.put(id,data);toast("Tersimpan: "+label(k));loadDash()}catch(e){bt.disabled=false;bt.textContent="Simpan hari ini";toast("Gagal menyimpan: "+(e.message||e.code||e))}};
   D.scrollIntoView({behavior:"smooth"});
 }
 async function exp(type,d){
